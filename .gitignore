@@ -1,0 +1,21 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# .NET
+bin/
+obj/
+
+# Test results
+TestResults/
+
+# Secrets
+.env
+.env.*
+secrets.json
+
+# React
+node_modules/
+dist/
+build/
