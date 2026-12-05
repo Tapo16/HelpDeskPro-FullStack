@@ -25,12 +25,12 @@ namespace HelpDeskPro.Infrastructure.Repositories
 
         public async Task<User?> GetUserByIdAsync(int id)
         {
-            return await _context.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.UserId == id);
+            return await _context.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.UserId == id && u.IsActive == true);
         }
 
         public async Task<IEnumerable<User>> GetAllUsersAsync()
         {
-            return await _context.Users.Include(u => u.Role).AsNoTracking().ToListAsync();
+            return await _context.Users.Include(u => u.Role).AsNoTracking().Where(u => u.IsActive == true).ToListAsync();
         }
 
         public async Task<User> CreateUserAsync(User user)
@@ -55,7 +55,7 @@ namespace HelpDeskPro.Infrastructure.Repositories
         {
             var user = await _context.Users.FindAsync(id);
 
-            if(user == null)
+            if(user == null || !user.IsActive)
             {
                 return false;
             }

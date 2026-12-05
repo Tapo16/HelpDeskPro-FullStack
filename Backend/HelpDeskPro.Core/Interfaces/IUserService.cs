@@ -15,9 +15,13 @@ namespace HelpDeskPro.Core.Interfaces
         // Update user
         Task<bool> UpdateUserAsync(
             int userId,
-            string fullName,
-            string email);
+            UpdateUserRequest request);
         // Deactivate user
         Task<bool> DeactivateUserAsync(int userId);
+
+        Task<LoginResponseDto> LoginUserAsync(LoginRequest req);
+
+
+
     }
 }

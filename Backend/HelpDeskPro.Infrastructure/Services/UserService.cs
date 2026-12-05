@@ -16,13 +16,16 @@ namespace HelpDeskPro.Infrastructure.Services
 
         private readonly IPasswordHasher<User> _passwordHasher;
 
-        public UserService(IUserRepository userRepo, IPasswordHasher<User> passwordHasher)
+        private readonly IJwtTokenService _jwtTokenService;
+
+        public UserService(IUserRepository userRepo, IPasswordHasher<User> passwordHasher, IJwtTokenService jwtTokenService)
           {
             _userRepo = userRepo;
             _passwordHasher = passwordHasher;
-          }
+            _jwtTokenService = jwtTokenService;
+        }
 
-            
+
         public async Task<UserResponseDto> RegisterUserAsync(RegisterUserRequest req)
         {
             try
@@ -39,7 +42,7 @@ namespace HelpDeskPro.Infrastructure.Services
                 var user = new User
                 {
                     FullName = req.FullName,
-                    Email = req.Email.Trim(),
+                    Email = req.Email.Trim().ToLowerInvariant(),
                     RoleId = 3, // Employee
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow
@@ -92,7 +95,7 @@ namespace HelpDeskPro.Infrastructure.Services
             }
             catch(Exception ex)
             {
-                throw new Exception("An error occured while get all the users");
+                throw new Exception("An error occured while get all the users",ex);
             }
         }
 
@@ -127,8 +130,7 @@ namespace HelpDeskPro.Infrastructure.Services
         // =====================================
         public async Task<bool> UpdateUserAsync(
             int userId,
-            string fullName,
-            string email)
+            UpdateUserRequest req)
         {
             try
             {
@@ -137,19 +139,22 @@ namespace HelpDeskPro.Infrastructure.Services
                 if (user == null)
                     return false;
 
-                email = email.Trim().ToLowerInvariant();
+                req.Email = req.Email.Trim().ToLowerInvariant();
+                req.FullName = req.FullName.Trim();
 
                 var existingUser =
-                    await _userRepo.GetUserByEmailAsync(email);
+                    await _userRepo.GetUserByEmailAsync(req.Email);
 
                 if (existingUser != null &&
                     existingUser.UserId != userId)
                 {
-                    return false;
+                    throw new InvalidOperationException("Email address is alreaddy registered");
                 }
 
-                user.FullName = fullName.Trim();
-                user.Email = email;
+                //assigned them to userrepo
+                user.FullName = req.FullName;
+                user.Email = req.Email;
+
 
                 return await _userRepo.UpdateUserAsync(user);
             }
@@ -175,6 +180,51 @@ namespace HelpDeskPro.Infrastructure.Services
                     "An error occurred while deactivating the user.", ex);
             }
         }
+
+        public async Task<LoginResponseDto> LoginUserAsync(LoginRequest req)
+        {
+            try
+            {
+                //find user by email
+                var user = await _userRepo.GetUserByEmailAsync(req.Email.Trim().ToLowerInvariant());
+                
+
+                if(user == null || !user.IsActive)
+                {
+                    throw new InvalidOperationException("Invalid email or password");
+                }
+
+                var passwordresult = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, req.Password);
+                if(passwordresult == PasswordVerificationResult.Failed)
+                {
+                    throw new InvalidOperationException("Invalid email or password.");
+                }
+
+                // Generate JWT token
+                var token = _jwtTokenService.GenerateToken(user);
+
+                // 4. Return user information
+                return new LoginResponseDto
+                {
+                    UserId = user.UserId,
+                    FullName = user.FullName,
+                    Email = user.Email,
+                    RoleName = user.Role.RoleName,
+                    Token = token
+                };
+            }
+            catch(InvalidOperationException)
+            {
+                throw;
+            }
+            catch(Exception ex)
+            {
+                throw new Exception("An error occurred while logging in.", ex);
+
+            }
+        }
+
+
 
 
     }

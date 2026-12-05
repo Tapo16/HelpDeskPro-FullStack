@@ -19,4 +19,4 @@ namespace HelpDeskPro.Core.DTOs.User
         [MinLength(8, ErrorMessage = "Password must contain at least 8 characters")]
         public string Password { get; set; } = string.Empty;
     }
-}
+}   
